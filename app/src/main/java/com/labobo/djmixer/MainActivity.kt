@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -81,6 +82,10 @@ private fun DJMixerApp() {
     var positionB by remember { mutableLongStateOf(0L) }
     var durationA by remember { mutableLongStateOf(0L) }
     var durationB by remember { mutableLongStateOf(0L) }
+    var bpmA by remember { mutableStateOf<Int?>(null) }
+    var bpmB by remember { mutableStateOf<Int?>(null) }
+    var bpmStatusA by remember { mutableStateOf("NOT ANALYZED") }
+    var bpmStatusB by remember { mutableStateOf("NOT ANALYZED") }
 
     DisposableEffect(Unit) { onDispose { deckA.release(); deckB.release() } }
 
@@ -106,6 +111,21 @@ private fun DJMixerApp() {
             deckB.volume = 0f
             cross = 0f
             status = "${tracks.size} tracks in your library"
+        }
+    }
+
+    LaunchedEffect(tracks, indexA, indexB) {
+        bpmA = null
+        bpmB = null
+        if (tracks.isNotEmpty()) {
+            bpmStatusA = "ANALYZING"
+            bpmA = BpmAnalyzer.analyze(context, tracks[indexA.coerceIn(tracks.indices)])
+            bpmStatusA = if (bpmA != null) "ANALYZED" else "NOT FOUND"
+        }
+        if (tracks.size > 1) {
+            bpmStatusB = "ANALYZING"
+            bpmB = BpmAnalyzer.analyze(context, tracks[indexB.coerceIn(tracks.indices)])
+            bpmStatusB = if (bpmB != null) "ANALYZED" else "NOT FOUND"
         }
     }
 
@@ -183,12 +203,12 @@ private fun DJMixerApp() {
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DeckCard("DECK A", names.getOrNull(indexA) ?: "Load a track", deckA.isPlaying, Cyan,
-                    positionA, durationA, Modifier.weight(1f),
+                    positionA, durationA, bpmA, bpmStatusA, Modifier.weight(1f),
                     onPlay = { if (deckA.isPlaying) deckA.pause() else { deckA.play(); activeDeck = 0 } },
                     onCue = { deckA.seekTo(0) },
                     onSeek = { if (durationA > 0) deckA.seekTo((durationA * it).toLong()) })
                 DeckCard("DECK B", names.getOrNull(indexB) ?: "Load a track", deckB.isPlaying, Pink,
-                    positionB, durationB, Modifier.weight(1f),
+                    positionB, durationB, bpmB, bpmStatusB, Modifier.weight(1f),
                     onPlay = { if (deckB.isPlaying) deckB.pause() else { deckB.play(); activeDeck = 1 } },
                     onCue = { deckB.seekTo(0) },
                     onSeek = { if (durationB > 0) deckB.seekTo((durationB * it).toLong()) })
@@ -231,7 +251,7 @@ private fun DJMixerApp() {
                         Spacer(Modifier.width(8.dp))
                         Text(if (autoMix) "STOP AUTO MIX" else "START AUTO MIX", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     }
-                    Text("Automatic volume transition • BPM analysis not yet enabled", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text("PCM BPM analysis enabled • automatic beat alignment is still in development", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -260,7 +280,17 @@ private fun DJMixerApp() {
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ConsoleButton("SYNC", Icons.Default.Sync, Cyan, Modifier.weight(1f)) { status = "BPM / beat sync is not available yet" }
+                ConsoleButton("SYNC", Icons.Default.Sync, Cyan, Modifier.weight(1f)) {
+                    val sourceBpm = if (activeDeck == 0) bpmA else bpmB
+                    val targetBpm = if (activeDeck == 0) bpmB else bpmA
+                    if (sourceBpm == null || targetBpm == null) {
+                        status = "Analyze both tracks before tempo sync"
+                    } else {
+                        val speed = (targetBpm.toFloat() / sourceBpm.toFloat()).coerceIn(0.92f, 1.08f)
+                        (if (activeDeck == 0) deckA else deckB).playbackParameters = PlaybackParameters(speed, 1f)
+                        status = "Tempo matched at " + (sourceBpm * speed).toInt() + " BPM • beat phase is not aligned"
+                    }
+                }
                 ConsoleButton("FX", Icons.Default.GraphicEq, Pink, Modifier.weight(1f)) { status = "Audio FX engine is in development" }
                 ConsoleButton("LOOP", Icons.Default.Loop, Cyan, Modifier.weight(1f)) { (if (activeDeck == 0) deckA else deckB).let { it.seekTo(0); status = "Deck restarted" } }
                 ConsoleButton("CUE", Icons.Default.Bookmark, Pink, Modifier.weight(1f)) { (if (activeDeck == 0) deckA else deckB).seekTo(0) }
@@ -313,7 +343,7 @@ private fun DJMixerApp() {
 @Composable
 private fun DeckCard(
     title: String, track: String, playing: Boolean, accent: Color,
-    position: Long, duration: Long, modifier: Modifier,
+    position: Long, duration: Long, bpm: Int?, bpmStatus: String, modifier: Modifier,
     onPlay: () -> Unit, onCue: () -> Unit, onSeek: (Float) -> Unit
 ) {
     val infinite = rememberInfiniteTransition(label = title)
@@ -349,7 +379,7 @@ private fun DeckCard(
             Spacer(Modifier.height(12.dp))
             Text(track, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
             Spacer(Modifier.height(7.dp))
-            Text("— BPM", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (bpm != null) "$bpm BPM" else bpmStatus, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             WaveStrip(accent, playing, Modifier.fillMaxWidth().height(27.dp))
             Slider(
                 value = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
