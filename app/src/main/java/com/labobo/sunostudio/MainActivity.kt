@@ -59,7 +59,6 @@ private fun SunoStudioApp() {
     var language by remember { mutableStateOf("فارسی") }
     var vocal by remember { mutableStateOf("آواز با خواننده") }
     var title by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf("برای ساخت آهنگ، توضیحاتت را وارد کن.") }
     val styles = listOf("Pop", "Rap", "Rock", "EDM", "House", "Cinematic", "Persian")
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Violet, secondary = Pink
@@ -115,7 +114,19 @@ private fun SunoStudioApp() {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("نام آهنگ (اختیاری)", color = Muted) }, colors = fieldColors(), shape = RoundedCornerShape(14.dp), singleLine = true)
             Button(
-                onClick = { context.startActivity(Intent(context, AceStepActivity::class.java)) },
+                onClick = {
+                    val requestText = buildString {
+                        append(prompt.trim())
+                        append("\\nStyle: ").append(style)
+                        append("\\nLyrics language: ").append(language)
+                        append("\\nVocal: ").append(if (vocal == "Instrumental") "Instrumental" else "Sung vocals")
+                        if (title.isNotBlank()) append("\\nSong title: ").append(title.trim())
+                    }
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Suno Studio prompt", requestText))
+                    android.widget.Toast.makeText(context, "مشخصات آهنگ کپی شد؛ در موتور ACE-Step جای‌گذاری کن.", android.widget.Toast.LENGTH_LONG).show()
+                    context.startActivity(Intent(context, AceStepActivity::class.java))
+                },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Violet)
