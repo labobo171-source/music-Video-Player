@@ -51,7 +51,7 @@ object BpmAnalyzer {
                 var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                 var pcmEncoding = 2
                 val maxUs = 75_000_000L
-                var lastProgressUs = 0L
+                var resampleAccumulator = 0.0
 
                 while (!outputDone && samples.size < 11025 * 75) {
                     if (!inputDone) {
@@ -93,8 +93,7 @@ object BpmAnalyzer {
                                 val bytesPerSample = if (pcmEncoding == 4) 4 else 2
                                 val frameBytes = channels * bytesPerSample
                                 val frames = buffer.remaining() / frameBytes
-                                val stride = (sampleRate / 11025.0).coerceAtLeast(1.0)
-                                var sourceFrame = 0
+                                                var sourceFrame = 0
                                 while (sourceFrame < frames && samples.size < 11025 * 75) {
                                     var mono = 0f
                                     for (channel in 0 until channels) {
@@ -102,8 +101,10 @@ object BpmAnalyzer {
                                         val value = if (pcmEncoding == 4) buffer.getFloat(offset) else buffer.getShort(offset).toFloat() / 32768f
                                         mono += value
                                     }
-                                    if (sourceFrame % stride.toInt().coerceAtLeast(1) == 0) {
+                                    resampleAccumulator += 11025.0 / sampleRate.toDouble()
+                                    if (resampleAccumulator >= 1.0) {
                                         samples.add((mono / channels).coerceIn(-1f, 1f))
+                                        resampleAccumulator -= 1.0
                                     }
                                     sourceFrame++
                                 }
@@ -111,10 +112,6 @@ object BpmAnalyzer {
                             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                             decoder!!.releaseOutputBuffer(outputIndex, false)
                         }
-                    }
-                    if (samples.size > 11025 * 12) {
-                        val approximateUs = samples.size.toLong() * 1_000_000L / 11025L
-                        if (approximateUs - lastProgressUs > 20_000_000L) lastProgressUs = approximateUs
                     }
                 }
                 decoder!!.stop()
