@@ -1,8 +1,13 @@
 package com.labobo.sunostudio
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -14,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -37,6 +43,17 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SunoStudioApp() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("suno_library", android.content.Context.MODE_PRIVATE) }
+    var importedSongs by remember { mutableStateOf(preferences.getStringSet("songs", emptySet())?.toList() ?: emptyList()) }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val updated = (importedSongs + uri.toString()).distinct()
+            importedSongs = updated
+            preferences.edit().putStringSet("songs", updated.toSet()).apply()
+        }
+    }
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("Pop") }
     var language by remember { mutableStateOf("فارسی") }
@@ -98,25 +115,50 @@ private fun SunoStudioApp() {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("نام آهنگ (اختیاری)", color = Muted) }, colors = fieldColors(), shape = RoundedCornerShape(14.dp), singleLine = true)
             Button(
-                onClick = { notice = if (prompt.isBlank()) "ابتدا توضیح آهنگ را بنویس." else "رابط آماده است؛ برای تولید واقعی باید موتور هوش مصنوعی ابری و کلید امن سرور متصل شود." },
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://acemusic.ai/ace-step/"))) },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Violet)
             ) {
                 Icon(Icons.Default.AutoAwesome, null)
                 Spacer(Modifier.width(9.dp))
-                Text("CREATE SONG", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("OPEN FREE AI STUDIO", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
-            Text(notice, color = Muted, fontSize = 11.sp)
+            Text("تولید آهنگ در ACE-Step 1.5 رایگان و آنلاین انجام می‌شود؛ برای استفاده باید وارد حساب ACE Music شوی و مدل ACE-Step v1.5 XL را انتخاب کنی.", color = Muted, fontSize = 11.sp)
+            OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                Icon(Icons.Default.LibraryAdd, null)
+                Spacer(Modifier.width(8.dp))
+                Text("IMPORT GENERATED AUDIO")
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("YOUR LIBRARY", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("0 TRACKS", color = Muted, fontSize = 10.sp)
+                Text("${importedSongs.size} TRACKS", color = Muted, fontSize = 10.sp)
             }
             Box(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(22.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.LibraryMusic, null, tint = Violet, modifier = Modifier.size(34.dp))
-                    Text("هنوز آهنگی نساخته‌ای", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("آهنگ‌های تولیدشده اینجا ذخیره می‌شوند.", color = Muted, fontSize = 11.sp)
+                    Text(if (importedSongs.isEmpty()) "هنوز آهنگی وارد نکرده‌ای" else "آهنگ‌های واردشده", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("پس از ساخت آهنگ در سایت، فایل صوتی را از اینجا وارد کن.", color = Muted, fontSize = 11.sp)
+                }
+            }
+            importedSongs.forEach { rawUri ->
+                val songUri = Uri.parse(rawUri)
+                val displayName = remember(rawUri) {
+                    var name = "Audio file"
+                    context.contentResolver.query(songUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) name = cursor.getString(0) ?: name
+                    }
+                    name
+                }
+                Surface(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(songUri, "audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }, color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.MusicNote, null, tint = Violet)
+                        Spacer(Modifier.width(10.dp))
+                        Text(displayName, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
+                        Icon(Icons.Default.PlayArrow, null, tint = Pink)
+                    }
                 }
             }
             Text("Suno Studio • Android", color = Color(0xFF625C73), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp))
