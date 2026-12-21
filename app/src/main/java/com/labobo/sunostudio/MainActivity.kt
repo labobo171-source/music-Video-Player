@@ -115,16 +115,16 @@ private fun SunoStudioApp() {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("نام آهنگ (اختیاری)", color = Muted) }, colors = fieldColors(), shape = RoundedCornerShape(14.dp), singleLine = true)
             Button(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://acemusic.ai/ace-step/"))) },
+                onClick = { context.startActivity(Intent(context, AceStepActivity::class.java)) },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Violet)
             ) {
                 Icon(Icons.Default.AutoAwesome, null)
                 Spacer(Modifier.width(9.dp))
-                Text("OPEN FREE AI STUDIO", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("GENERATE MUSIC • IN APP", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
-            Text("تولید آهنگ در ACE-Step 1.5 رایگان و آنلاین انجام می‌شود؛ برای استفاده باید وارد حساب ACE Music شوی و مدل ACE-Step v1.5 XL را انتخاب کنی.", color = Muted, fontSize = 11.sp)
+            Text("موتور ACE-Step 1.5 در همین برنامه باز می‌شود. حساب رایگان Hugging Face برای سهمیه روزانه بیشتر لازم است؛ محدودیت GPU را خود سرویس اعمال می‌کند. پس از تولید، فایل را دانلود و از بخش واردکردن به کتابخانه اضافه کن.", color = Muted, fontSize = 11.sp)
             OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
                 Icon(Icons.Default.LibraryAdd, null)
                 Spacer(Modifier.width(8.dp))

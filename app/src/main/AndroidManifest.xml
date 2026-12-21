@@ -7,6 +7,9 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
+            android:name="com.labobo.sunostudio.AceStepActivity"
+            android:exported="false" />
+        <activity
             android:name="com.labobo.sunostudio.MainActivity"
             android:exported="true">
             <intent-filter>
