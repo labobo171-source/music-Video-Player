@@ -1,6 +1,8 @@
 package com.labobo.djmixer
 
 import android.net.Uri
+import android.content.Context
+import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +97,7 @@ private fun DJMixerApp() {
                 try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             }
             tracks = (tracks + uris).distinct()
-            names = tracks.mapIndexed { i, uri -> uri.lastPathSegment?.substringAfterLast('/')?.take(42) ?: "Track ${i + 1}" }
+            names = tracks.mapIndexed { i, uri -> displayName(context, uri)?.take(42) ?: "Track ${i + 1}" }
             indexA = 0
             indexB = if (tracks.size > 1) 1 else 0
             load(deckA, indexA)
@@ -162,6 +164,7 @@ private fun DJMixerApp() {
             Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF101A32), Night, Color(0xFF170D27))))
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -398,4 +401,13 @@ private fun timeLabel(ms: Long): String {
     if (ms <= 0L) return "00:00"
     val total = ms / 1000
     return "%02d:%02d".format(total / 60, total % 60)
+}
+
+
+private fun displayName(context: Context, uri: Uri): String? {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    } catch (_: Exception) { null }
 }
