@@ -87,7 +87,7 @@ class AceStepActivity : ComponentActivity() {
 
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, 54.dp())
         root.addView(progress, LinearLayout.LayoutParams.MATCH_PARENT, 3.dp())
-        root.addView(webView, LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        root.addView(webView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
